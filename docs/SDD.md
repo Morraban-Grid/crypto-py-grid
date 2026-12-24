@@ -40,7 +40,7 @@ without requiring it to know which exchange the price came from.
 
 | ID    | Requirement                                                                   |
 | ----- | ----------------------------------------------------------------------------- |
-| NFR-1 | Prices are parsed as `Decimal` and serialized as strings, never as floats     |
+| NFR-1 | Prices are `Decimal`, rounded to the cent and sent as strings, never floats     |
 | NFR-2 | Concurrent requests share one upstream fetch                                  |
 | NFR-3 | Each upstream call times out after 3 seconds, so failover takes 6 at most     |
 | NFR-4 | Tests run without network access                                               |
