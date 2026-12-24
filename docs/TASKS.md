@@ -1,5 +1,7 @@
 # Tasks
 
+**Status:** all v1 tasks are complete.
+
 Each task is one small commit that leaves the project working. Requirement IDs refer to
 the [design document](SDD.md).
 
