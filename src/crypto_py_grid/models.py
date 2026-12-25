@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-Symbol = Literal["BTC", "ETH", "SOL"]
+Symbol = Literal["BTC", "ETH", "SOL", "XRP", "ADA", "DOGE"]
 
 
 class Price(BaseModel):

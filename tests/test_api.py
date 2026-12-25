@@ -8,6 +8,7 @@ from crypto_py_grid.limiter import RateLimiter
 from crypto_py_grid.main import app
 from crypto_py_grid.metrics import REGISTRY
 from crypto_py_grid.models import Price
+from crypto_py_grid.providers import PROVIDERS
 from crypto_py_grid.service import PriceUnavailableError
 
 PATHS = [
@@ -15,6 +16,9 @@ PATHS = [
     ("/api/v1/price/BTC", "BTC", "Bitcoin"),
     ("/api/v1/price/ETH", "ETH", "Ethereum"),
     ("/api/v1/price/SOL", "SOL", "Solana"),
+    ("/api/v1/price/XRP", "XRP", "XRP"),
+    ("/api/v1/price/ADA", "ADA", "Cardano"),
+    ("/api/v1/price/DOGE", "DOGE", "Dogecoin"),
 ]
 
 
@@ -32,7 +36,7 @@ class FakeService:
 
 @pytest.fixture
 def services():
-    return {symbol: FakeService() for symbol in ("BTC", "ETH", "SOL")}
+    return {symbol: FakeService() for symbol in PROVIDERS}
 
 
 @pytest.fixture
@@ -73,7 +77,7 @@ def test_price_unavailable(client, path, symbol, name):
     assert response.json() == {"detail": f"{name} price is temporarily unavailable"}
 
 
-@pytest.mark.parametrize("symbol", ["DOGE", "eth"])
+@pytest.mark.parametrize("symbol", ["LTC", "eth"])
 def test_rejects_unsupported_symbol(client, services, symbol):
     response = client.get(f"/api/v1/price/{symbol}")
 
@@ -133,7 +137,7 @@ def responses_counted(route, status):
     [
         ("/health", "/health", "200"),
         ("/api/v1/price/ETH", "/api/v1/price/{symbol}", "503"),
-        ("/api/v1/price/DOGE", "/api/v1/price/{symbol}", "422"),
+        ("/api/v1/price/LTC", "/api/v1/price/{symbol}", "422"),
         ("/some/unknown/url", "unmatched", "404"),
     ],
 )
@@ -147,7 +151,7 @@ def test_counts_responses_by_route_template(client, path, route, status):
     assert metrics.status_code == 200
     assert metrics.headers["Content-Type"].startswith("text/plain")
     assert f'route="{route}"' in metrics.text
-    assert "DOGE" not in metrics.text
+    assert "LTC" not in metrics.text
     assert "/some/unknown/url" not in metrics.text
     assert "testclient" not in metrics.text
 

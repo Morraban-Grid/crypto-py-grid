@@ -41,6 +41,9 @@ def test_returns_price_in_cents(provider, body, expected):
         ("BTC", "BTC-USD", "XBTUSD", "XXBTZUSD", "1.23"),
         ("ETH", "ETH-USD", "ETHUSD", "XETHZUSD", "1.23"),
         ("SOL", "SOL-USD", "SOLUSD", "SOLUSD", "1.23"),
+        ("XRP", "XRP-USD", "XRPUSD", "XXRPZUSD", "1.2346"),
+        ("ADA", "ADA-USD", "ADAUSD", "ADAUSD", "1.23457"),
+        ("DOGE", "DOGE-USD", "DOGEUSD", "XDGUSD", "1.23457"),
     ],
 )
 def test_each_coin_uses_its_own_market_and_decimals(symbol, product, pair, result_key, expected):

@@ -17,7 +17,14 @@ from .models import Error, Price, Symbol
 from .providers import PROVIDERS
 from .service import PriceService, PriceUnavailableError
 
-COIN_NAMES: dict[Symbol, str] = {"BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana"}
+COIN_NAMES: dict[Symbol, str] = {
+    "BTC": "Bitcoin",
+    "ETH": "Ethereum",
+    "SOL": "Solana",
+    "XRP": "XRP",
+    "ADA": "Cardano",
+    "DOGE": "Dogecoin",
+}
 
 
 @asynccontextmanager
@@ -43,7 +50,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="crypto-py-grid",
-    description="The current price of Bitcoin, Ethereum and Solana in US dollars.",
+    description="The current price of major cryptocurrencies in US dollars.",
     version=version("crypto-py-grid"),
     lifespan=lifespan,
 )
