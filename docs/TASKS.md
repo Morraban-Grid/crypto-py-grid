@@ -1,6 +1,6 @@
 # Tasks
 
-**Status:** all v1 and v2 tasks are complete. In v3, tasks 13 to 17 are complete.
+**Status:** all tasks are complete.
 
 Each task is one small commit that leaves the project working. Requirement IDs refer to
 the [design document](SDD.md).

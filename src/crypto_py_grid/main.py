@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -39,6 +40,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="crypto-py-grid",
     description="The current price of Bitcoin, Ethereum and Solana in US dollars.",
+    version=version("crypto-py-grid"),
     lifespan=lifespan,
 )
 

@@ -1,7 +1,7 @@
 # Software Design Document
 
 **Status:** v1 (BTC) and v2 (ETH and SOL) are implemented. v3 (limits and
-metrics) is in progress; see the [tasks](TASKS.md).
+metrics) is implemented and released as 1.0.0; see the [tasks](TASKS.md).
 
 ## 1. Goal
 
