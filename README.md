@@ -1,22 +1,24 @@
 # crypto-py-grid
 
-A small, elegant REST API that returns the current price of Bitcoin in US dollars.
+A small, elegant REST API that returns the current price of Bitcoin, Ethereum and
+Solana in US dollars.
 
 ## At a glance
 
-| Endpoint            | Purpose                       |
-| ------------------- | ----------------------------- |
-| `GET /api/v1/price` | Current BTC price in USD      |
-| `GET /health`       | Liveness check                |
-| `GET /docs`         | Interactive API documentation |
+| Endpoint                     | Purpose                                     |
+| ---------------------------- | ------------------------------------------- |
+| `GET /api/v1/price/{symbol}` | Current price in USD: `BTC`, `ETH` or `SOL` |
+| `GET /api/v1/price`          | Same as `/api/v1/price/BTC`                 |
+| `GET /health`                | Liveness check                              |
+| `GET /docs`                  | Interactive API documentation               |
 
 ```json
 {
-  "symbol": "BTC",
+  "symbol": "ETH",
   "currency": "USD",
-  "price": "48383.79",
+  "price": "1588.11",
   "source": "coinbase",
-  "fetched_at": "2026-12-24T20:45:33Z"
+  "fetched_at": "2026-12-25T13:50:31Z"
 }
 ```
 
@@ -40,16 +42,17 @@ pip install -e .
 uvicorn crypto_py_grid.main:app
 ```
 
-Then request the price:
+Then request a price:
 
 ```bash
-curl http://localhost:8000/api/v1/price
+curl http://localhost:8000/api/v1/price/ETH
 ```
 
 ## How it works
 
-Prices come from Coinbase, or from Kraken if Coinbase fails. Each result is reused for
-2 seconds. If both sources fail, the API returns `503` instead of an outdated price.
+Prices come from Coinbase, or from Kraken if Coinbase fails. Each coin's
+result is reused for 2 seconds. If both sources fail, the API returns `503` instead of an
+outdated price. Symbols are uppercase, and any other symbol returns `422`.
 
 | Variable                  | Default | Meaning                       |
 | ------------------------- | ------- | ----------------------------- |
