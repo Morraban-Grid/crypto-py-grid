@@ -1,7 +1,8 @@
 # Software Design Document
 
 **Status:** v1 (BTC) and v2 (ETH and SOL) are implemented. v3 (limits and
-metrics) is implemented and released as 1.0.0; see the [tasks](TASKS.md).
+metrics) is implemented and released as 1.0.0. v4 (streaming) is specified here and not yet
+implemented; see the [tasks](TASKS.md).
 
 ## 1. Goal
 
@@ -28,11 +29,17 @@ predictable API, without requiring it to know which exchange the price came from
 - A request limit for each client
 - Metrics in Prometheus format
 
+**In scope (v4)**
+
+- A stream of prices for each coin, as server-sent events (SSE)
+- A limit on the streams each client keeps open
+
 **Out of scope**
 
 - Coins other than BTC, ETH and SOL, and currencies other than USD
 - Price history, charts or alerts
-- WebSocket or server-sent event streaming
+- WebSocket streaming, and several coins in one stream
+- Access from web pages on other origins (CORS)
 - Authentication, a database or a user interface
 - Public deployment, running several instances, and dashboards or alerts built on the metrics
 
@@ -43,30 +50,35 @@ predictable API, without requiring it to know which exchange the price came from
 
 ### Functional
 
-| ID   | Requirement                                                                |
-| ---- | -------------------------------------------------------------------------- |
-| FR-1 | `GET /api/v1/price` returns the price, currency, source and fetch time     |
-| FR-2 | Coinbase is queried first; Kraken is queried if Coinbase fails             |
-| FR-3 | If both sources fail, the API returns `503` and never an outdated price    |
-| FR-4 | `GET /health` returns `200` without calling any price source               |
-| FR-5 | `GET /api/v1/price/{symbol}` returns the price of `BTC`, `ETH` or `SOL`    |
-| FR-6 | `GET /api/v1/price` still returns the BTC price, as in v1                  |
-| FR-7 | Any other symbol returns `422` without calling any price source            |
-| FR-8 | A client over its request limit gets `429` and is told when to retry       |
-| FR-9 | `GET /metrics` reports requests and price source results                   |
+| ID    | Requirement                                                                     |
+| ----- | ------------------------------------------------------------------------------- |
+| FR-1  | `GET /api/v1/price` returns the price, currency, source and fetch time          |
+| FR-2  | Coinbase is queried first; Kraken is queried if Coinbase fails                  |
+| FR-3  | If both sources fail, the API returns `503` and never an outdated price         |
+| FR-4  | `GET /health` returns `200` without calling any price source                    |
+| FR-5  | `GET /api/v1/price/{symbol}` returns the price of `BTC`, `ETH` or `SOL`         |
+| FR-6  | `GET /api/v1/price` still returns the BTC price, as in v1                       |
+| FR-7  | Any other symbol returns `422` without calling any price source                 |
+| FR-8  | A client over its request limit gets `429` and is told when to retry            |
+| FR-9  | `GET /metrics` reports requests and price source results                        |
+| FR-10 | `GET /api/v1/stream/{symbol}` sends the price at once, then at a fixed interval |
+| FR-11 | If both sources fail, the stream reports it and stays open                      |
+| FR-12 | A client with too many open streams gets `429`                                  |
 
 ### Non-functional
 
-| ID    | Requirement                                                                   |
-| ----- | ----------------------------------------------------------------------------- |
-| NFR-1 | Prices are `Decimal`, rounded to the cent and sent as strings, never floats     |
-| NFR-2 | Concurrent requests for the same coin share one upstream fetch                |
-| NFR-3 | Each upstream call times out after 3 seconds, so failover takes 6 at most     |
-| NFR-4 | Tests run without network access                                               |
-| NFR-5 | All code, comments, documentation and commit messages are in English          |
-| NFR-6 | Coins are independent: a slow or failed fetch for one never delays another    |
-| NFR-7 | A client cannot avoid its limit by sending a forged IP address header         |
-| NFR-8 | Metrics and application logs never contain client IP addresses                |
+| ID     | Requirement                                                                                          |
+| ------ | ---------------------------------------------------------------------------------------------------- |
+| NFR-1  | Prices are `Decimal`, rounded to the cent and sent as strings, never floats                          |
+| NFR-2  | Concurrent requests for the same coin share one upstream fetch                                       |
+| NFR-3  | Each upstream call times out after 3 seconds, so failover takes 6 at most                            |
+| NFR-4  | Tests run without network access                                                                     |
+| NFR-5  | All code, comments, documentation and commit messages are in English                                 |
+| NFR-6  | Coins are independent: a slow or failed fetch for one never delays another                           |
+| NFR-7  | A client cannot avoid its limit by sending a forged IP address header                                |
+| NFR-8  | Metrics and application logs never contain client IP addresses                                       |
+| NFR-9  | Streams use the price service, so more streams do not mean more upstream calls than its cache allows |
+| NFR-10 | A closed stream frees its place, and open streams delay shutdown by 5 seconds at most                |
 
 ## 4. Architecture
 
@@ -156,14 +168,30 @@ A client over its limit gets `429 Too Many Requests` from the price endpoints, w
 
 `GET /metrics` returns `200 OK` in the Prometheus text format.
 
+`GET /api/v1/stream/{symbol}` accepts the same symbols as the price endpoint and returns
+`200 OK` with the type `text/event-stream`. The data of a `price` event is the same JSON
+object that the price endpoint returns:
+
+```text
+event: price
+data: {"symbol":"ETH","currency":"USD","price":"1575.80","source":"coinbase","fetched_at":"2026-12-25T15:04:54Z"}
+
+event: unavailable
+data: {"detail":"Ethereum price is temporarily unavailable"}
+```
+
+An `unavailable` event replaces the price when every source fails. The stream then
+continues, and sends prices again once a source recovers. Unsupported symbols return `422`
+and exceeded limits return `429`, both before the stream starts.
+
 ### 5.2 Price sources
 
 Both endpoints are public and need no API key.
 
-| Source   | Endpoint                                                      | Price field           |
-| -------- | ------------------------------------------------------------- | --------------------- |
-| Coinbase | `https://api.exchange.coinbase.com/products/{product}/ticker` | `price`               |
-| Kraken   | `https://api.kraken.com/0/public/Ticker?pair={pair}`          | `result.{key}.c[0]`   |
+| Source   | Endpoint                                                      | Price field         |
+| -------- | ------------------------------------------------------------- | ------------------- |
+| Coinbase | `https://api.exchange.coinbase.com/products/{product}/ticker` | `price`             |
+| Kraken   | `https://api.kraken.com/0/public/Ticker?pair={pair}`          | `result.{key}.c[0]` |
 
 Kraken's names do not follow one pattern, so they are listed for each coin:
 
@@ -191,12 +219,14 @@ during an outage would each retry both sources in turn.
 
 ### 5.4 Configuration
 
-| Variable                  | Default | Meaning                                           |
-| ------------------------- | ------- | ------------------------------------------------- |
-| `CACHE_TTL_SECONDS`       | `2`     | How long a result is reused                       |
-| `REQUEST_TIMEOUT_SECONDS` | `3`     | Total limit per upstream call                     |
-| `RATE_LIMIT_PER_MINUTE`   | `60`    | Requests per client; `0` disables the limit       |
-| `CLIENT_IP_HEADER`        | empty   | Header with the client IP, set by a trusted proxy |
+| Variable                  | Default | Meaning                                              |
+| ------------------------- | ------- | ---------------------------------------------------- |
+| `CACHE_TTL_SECONDS`       | `2`     | How long a result is reused                          |
+| `REQUEST_TIMEOUT_SECONDS` | `3`     | Total limit per upstream call                        |
+| `RATE_LIMIT_PER_MINUTE`   | `60`    | Requests per client; `0` disables the limit          |
+| `CLIENT_IP_HEADER`        | empty   | Header with the client IP, set by a trusted proxy    |
+| `STREAM_INTERVAL_SECONDS` | `5`     | Time between stream events, from 1 to 60 (v4)        |
+| `STREAMS_PER_CLIENT`      | `5`     | Open streams per client; `0` disables the limit (v4) |
 
 ### 5.5 Request limit
 
@@ -212,17 +242,29 @@ during an outage would each retry both sources in turn.
 
 ### 5.6 Metrics
 
-| Metric                        | Labels                       | Meaning                       |
-| ----------------------------- | ---------------------------- | ----------------------------- |
-| `http_requests_total`         | `route`, `status`            | Responses sent                |
-| `source_requests_total`       | `source`, `symbol`, `result` | Calls to each price source    |
-| `source_request_seconds`      | `source`                     | Duration of those calls       |
+| Metric                   | Labels                       | Meaning                    |
+| ------------------------ | ---------------------------- | -------------------------- |
+| `http_requests_total`    | `route`, `status`            | Responses sent             |
+| `source_requests_total`  | `source`, `symbol`, `result` | Calls to each price source |
+| `source_request_seconds` | `source`                     | Duration of those calls    |
 
 `route` is the route template, never the raw path, so unknown URLs cannot create new
 series. The endpoint is public because it only holds totals. Values restart at zero when
 the process restarts.
 
-### 5.7 Docker image
+### 5.7 Streams
+
+- Each stream asks the price service for the price, sends an event, waits for the interval
+  and repeats. Streams of one coin share its cache, so they cause no extra upstream calls
+  while a result is fresh.
+- Opening a stream also counts as one price request. The events it sends do not.
+- Open streams are counted per client, with the same rules as the request limit. A stream
+  stops counting when it ends for any reason, including a client that disconnects.
+- Browsers reconnect by themselves after a lost connection, so events carry no IDs: only the
+  current price matters, and missed prices are not sent again.
+- The `open_streams` metric reports the streams open now, by `symbol`.
+
+### 5.8 Docker image
 
 The project is distributed as source code with a Dockerfile. It has no public deployment.
 The image runs one process as an unprivileged user and listens on port 8000 over HTTP.
@@ -230,20 +272,25 @@ The image runs one process as an unprivileged user and listens on port 8000 over
 Uvicorn's access log is turned off in the image, because it records client IP addresses.
 The request metrics cover the same need.
 
+Uvicorn waits for open connections when it stops, and a stream never ends by itself. The
+image therefore sets a graceful shutdown limit of 5 seconds (v4).
+
 ## 6. Design decisions
 
-| Decision                     | Reason                                                                       |
-| ---------------------------- | ---------------------------------------------------------------------------- |
-| FastAPI                      | Async support, validation and OpenAPI documentation with little code         |
-| Fetch on demand              | No background worker, and no upstream traffic when nobody is asking          |
-| In-memory cache              | Enough for one small service; each process keeps its own copy                |
-| Coinbase and Kraken          | Both quote BTC in USD; Binance's main pair is quoted in USDT, a stablecoin   |
-| Fail instead of stale prices | A wrong price that looks current is worse than a clear error                 |
-| One price service per coin   | Reuses the v1 cache and failover logic, and keeps coins independent          |
-| Fixed list of coins          | Bounds upstream traffic, and cent rounding would distort very cheap coins    |
-| Request limit in memory      | Exact for the single process this service runs; no Redis to operate          |
-| Prometheus format            | Widely supported, through one small library                                  |
-| No public deployment         | Anyone can run the image, with no hosting cost or upkeep                     |
+| Decision                     | Reason                                                                     |
+| ---------------------------- | -------------------------------------------------------------------------- |
+| FastAPI                      | Async support, validation and OpenAPI documentation with little code       |
+| Fetch on demand              | No background worker, and no upstream traffic when nobody is asking        |
+| In-memory cache              | Enough for one small service; each process keeps its own copy              |
+| Coinbase and Kraken          | Both quote BTC in USD; Binance's main pair is quoted in USDT, a stablecoin |
+| Fail instead of stale prices | A wrong price that looks current is worse than a clear error               |
+| One price service per coin   | Reuses the v1 cache and failover logic, and keeps coins independent        |
+| Fixed list of coins          | Bounds upstream traffic, and cent rounding would distort very cheap coins  |
+| Request limit in memory      | Exact for the single process this service runs; no Redis to operate        |
+| Prometheus format            | Widely supported, through one small library                                |
+| No public deployment         | Anyone can run the image, with no hosting cost or upkeep                   |
+| SSE instead of WebSocket     | Data flows one way; browsers support it and FastAPI includes it            |
+| One coin per stream          | Same path and rules as the price endpoint                                  |
 
 ## 7. Testing
 
@@ -254,6 +301,9 @@ The request metrics cover the same need.
   and health check
 - **Limiter:** limit reached, new window, separate clients, IPv6 networks, limit disabled
 - **Metrics:** totals after successes and failures, and no series for unknown URLs
-- **Docker image:** live prices, and `429` despite forged IP address headers (manual)
+- **Streams:** first event at once, later events, failure and recovery, `422`, `429`, and
+  places freed after a disconnection
+- **Docker image:** live prices and streams, `429` despite forged IP address headers, and
+  shutdown with an open stream (manual)
 
 Upstream HTTP calls are mocked. A manual smoke test covers the live sources before release.
