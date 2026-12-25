@@ -1,7 +1,7 @@
 # Software Design Document
 
-**Status:** v1 (BTC) and v2 (ETH and SOL) are implemented. v3 (production) is
-implemented but not yet deployed; see the [tasks](TASKS.md).
+**Status:** v1 (BTC) and v2 (ETH and SOL) are implemented. v3 (limits and
+metrics) is in progress; see the [tasks](TASKS.md).
 
 ## 1. Goal
 
@@ -27,7 +27,6 @@ predictable API, without requiring it to know which exchange the price came from
 
 - A request limit for each client
 - Metrics in Prometheus format
-- Public deployment on Render, over HTTPS
 
 **Out of scope**
 
@@ -35,7 +34,7 @@ predictable API, without requiring it to know which exchange the price came from
 - Price history, charts or alerts
 - WebSocket or server-sent event streaming
 - Authentication, a database or a user interface
-- Running several instances, and dashboards or alerts built on the metrics
+- Public deployment, running several instances, and dashboards or alerts built on the metrics
 
 "Real time" means that a price is fetched on demand and is never served more than
 2 seconds after it was fetched, with the default settings.
@@ -68,7 +67,6 @@ predictable API, without requiring it to know which exchange the price came from
 | NFR-6 | Coins are independent: a slow or failed fetch for one never delays another    |
 | NFR-7 | A client cannot avoid its limit by sending a forged IP address header         |
 | NFR-8 | Metrics and application logs never contain client IP addresses                |
-| NFR-9 | A commit on `main` is deployed only after CI passes                           |
 
 ## 4. Architecture
 
@@ -87,8 +85,8 @@ flowchart LR
 | `providers.py` | Call each exchange and turn its response into a price      |
 | `models.py`    | Define the response models                                 |
 | `config.py`    | Read settings from environment variables                   |
-| `limiter.py`   | Count requests per client (v3)                             |
-| `metrics.py`   | Define the metrics (v3)                                    |
+| `limiter.py`   | Count requests per client                                  |
+| `metrics.py`   | Define the metrics                                         |
 
 The app creates one price service per coin, each with its own cache and lock. All of them
 share one HTTP client.
@@ -105,13 +103,12 @@ crypto-py-grid/
 │   ├── providers.py
 │   ├── models.py
 │   ├── config.py
-│   ├── limiter.py       (v3)
-│   └── metrics.py       (v3)
+│   ├── limiter.py
+│   └── metrics.py
 ├── tests/
 ├── docs/
 ├── Dockerfile
 ├── pyproject.toml
-├── render.yaml          (v3)
 └── README.md
 ```
 
@@ -194,25 +191,24 @@ during an outage would each retry both sources in turn.
 
 ### 5.4 Configuration
 
-| Variable                  | Default | Meaning                                                |
-| ------------------------- | ------- | ------------------------------------------------------ |
-| `CACHE_TTL_SECONDS`       | `2`     | How long a result is reused                            |
-| `REQUEST_TIMEOUT_SECONDS` | `3`     | Total limit per upstream call                          |
-| `RATE_LIMIT_PER_MINUTE`   | `60`    | Requests per client; `0` disables the limit (v3)       |
-| `CLIENT_IP_HEADER`        | empty   | Header with the client IP, set by a trusted proxy (v3) |
+| Variable                  | Default | Meaning                                           |
+| ------------------------- | ------- | ------------------------------------------------- |
+| `CACHE_TTL_SECONDS`       | `2`     | How long a result is reused                       |
+| `REQUEST_TIMEOUT_SECONDS` | `3`     | Total limit per upstream call                     |
+| `RATE_LIMIT_PER_MINUTE`   | `60`    | Requests per client; `0` disables the limit       |
+| `CLIENT_IP_HEADER`        | empty   | Header with the client IP, set by a trusted proxy |
 
 ### 5.5 Request limit
 
 - Requests are counted in memory, in fixed windows of one minute. All counters are
   discarded when a new window starts, so they do not accumulate.
-- Only the price endpoints are limited. `/health` must always answer the platform.
+- Only the price endpoints are limited. `/health` must always answer.
 - A client is an IPv4 address or an IPv6 `/64` network, because one IPv6 user normally
   controls a whole `/64`.
 - The address comes from the connection unless `CLIENT_IP_HEADER` is set. That header is
   only safe if the proxy overwrites whatever value the client sent.
-- `X-Forwarded-For` is not used: users report that Render keeps the values sent by the
-  client. The planned header is `CF-Connecting-IP`. We found no Render documentation that
-  guarantees it, so the deployment must pass a test with forged headers to be accepted.
+- Do not set it to `X-Forwarded-For` unless the proxy replaces that header. Many proxies
+  append to it instead, which keeps the values sent by the client.
 
 ### 5.6 Metrics
 
@@ -226,16 +222,13 @@ during an outage would each retry both sources in turn.
 series. The endpoint is public because it only holds totals. Values restart at zero when
 the process restarts.
 
-### 5.7 Deployment
+### 5.7 Docker image
 
-`render.yaml` describes one free Render web service, built from the existing Dockerfile,
-with `/health` as its health check. Render deploys `main` once CI passes and provides HTTPS.
+The project is distributed as source code with a Dockerfile. It has no public deployment.
+The image runs one process as an unprivileged user and listens on port 8000 over HTTP.
 
 Uvicorn's access log is turned off in the image, because it records client IP addresses.
 The request metrics cover the same need.
-
-The free plan stops the service after 15 minutes without traffic, and the next request
-then takes about a minute. Moving to a paid plan removes this without code changes.
 
 ## 6. Design decisions
 
@@ -250,7 +243,7 @@ then takes about a minute. Moving to a paid plan removes this without code chang
 | Fixed list of coins          | Bounds upstream traffic, and cent rounding would distort very cheap coins    |
 | Request limit in memory      | Exact for the single process this service runs; no Redis to operate          |
 | Prometheus format            | Widely supported, through one small library                                  |
-| Render                       | Deploys the existing Dockerfile, with a free plan that suits a small project |
+| No public deployment         | Anyone can run the image, with no hosting cost or upkeep                     |
 
 ## 7. Testing
 
@@ -261,6 +254,6 @@ then takes about a minute. Moving to a paid plan removes this without code chang
   and health check
 - **Limiter:** limit reached, new window, separate clients, IPv6 networks, limit disabled
 - **Metrics:** totals after successes and failures, and no series for unknown URLs
-- **Deployment:** live prices over HTTPS, and `429` despite forged IP address headers
+- **Docker image:** live prices, and `429` despite forged IP address headers (manual)
 
 Upstream HTTP calls are mocked. A manual smoke test covers the live sources before release.

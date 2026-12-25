@@ -1,6 +1,6 @@
 # Tasks
 
-**Status:** all v1 and v2 tasks are complete. In v3, tasks 13 to 16 are complete.
+**Status:** all v1 and v2 tasks are complete. In v3, tasks 13 to 17 are complete.
 
 Each task is one small commit that leaves the project working. Requirement IDs refer to
 the [design document](SDD.md).
@@ -28,16 +28,18 @@ the [design document](SDD.md).
 | 11 | Add `/api/v1/price/{symbol}` and keep `/api/v1/price` as BTC      | FR-3, FR-5 – FR-7 | API tests pass and a live smoke test succeeds for each coin |
 | 12 | Update the README and descriptions, and set the version to 0.2.0  | NFR-5             | The README documents the three coins                        |
 
-## v3: Production
+## v3: Limits and metrics
 
-| #  | Task                                                       | Covers       | Done when                                                       |
-| -- | ---------------------------------------------------------- | ------------ | --------------------------------------------------------------- |
-| 13 | Specify the request limit, metrics and deployment          | NFR-5        | The specification is approved                                   |
-| 14 | Add the request limit for each client                      | FR-8, NFR-7  | Limiter and API tests pass offline                              |
-| 15 | Add `/metrics`                                             | FR-9, NFR-8  | Metrics tests pass offline                                      |
-| 16 | Add `render.yaml`                                          | NFR-9        | The file is valid and the image runs locally with its settings  |
-| 17 | Deploy to Render and test the public URL                   | NFR-7, NFR-9 | Live prices work and forged headers do not avoid the limit      |
-| 18 | Add the public URL to the README, and set version to 1.0.0 | NFR-5        | A new user can call the public API from the README              |
+This version first included a deployment on Render. It was dropped in task 17.
+
+| #  | Task                                                   | Covers       | Done when                                                              |
+| -- | ------------------------------------------------------ | ------------ | ---------------------------------------------------------------------- |
+| 13 | Specify the request limit, metrics and deployment      | NFR-5        | The specification is approved                                          |
+| 14 | Add the request limit for each client                  | FR-8, NFR-7  | Limiter and API tests pass offline                                     |
+| 15 | Add `/metrics`                                         | FR-9, NFR-8  | Metrics tests pass offline                                             |
+| 16 | Add `render.yaml` and turn off the access log          | NFR-8        | The image runs locally with its settings                               |
+| 17 | Remove Render and the public deployment from the scope | NFR-5        | No file depends on a hosting platform                                  |
+| 18 | Set the version to 1.0.0 and test the final image      | NFR-5, NFR-7 | The image serves live prices and forged headers do not avoid the limit |
 
 ## Commit convention
 
