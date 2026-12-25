@@ -7,39 +7,51 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 
 from .config import Settings
-from .models import Error, Price
+from .models import Error, Price, Symbol
 from .providers import PROVIDERS
 from .service import PriceService, PriceUnavailableError
+
+COIN_NAMES: dict[Symbol, str] = {"BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana"}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()
     async with httpx.AsyncClient() as client:
-        app.state.price_service = PriceService(
-            "BTC",
-            client,
-            PROVIDERS["BTC"],
-            cache_ttl_seconds=settings.cache_ttl_seconds,
-            request_timeout_seconds=settings.request_timeout_seconds,
-        )
+        app.state.price_services = {
+            symbol: PriceService(
+                symbol,
+                client,
+                providers,
+                cache_ttl_seconds=settings.cache_ttl_seconds,
+                request_timeout_seconds=settings.request_timeout_seconds,
+            )
+            for symbol, providers in PROVIDERS.items()
+        }
         yield
 
 
 app = FastAPI(
     title="crypto-py-grid",
-    description="The current price of Bitcoin in US dollars.",
+    description="The current price of Bitcoin, Ethereum and Solana in US dollars.",
     lifespan=lifespan,
 )
 
 
 @app.get("/api/v1/price", responses={503: {"model": Error}})
-async def get_price(request: Request) -> Price:
+async def get_bitcoin_price(request: Request) -> Price:
     """Return the current price of one bitcoin in US dollars."""
+    return await get_price("BTC", request)
+
+
+@app.get("/api/v1/price/{symbol}", responses={503: {"model": Error}})
+async def get_price(symbol: Symbol, request: Request) -> Price:
+    """Return the current price of one coin in US dollars."""
     try:
-        return await request.app.state.price_service.get_price()
+        return await request.app.state.price_services[symbol].get_price()
     except PriceUnavailableError as error:
-        raise HTTPException(503, "Bitcoin price is temporarily unavailable") from error
+        detail = f"{COIN_NAMES[symbol]} price is temporarily unavailable"
+        raise HTTPException(503, detail) from error
 
 
 @app.get("/health")
