@@ -4,9 +4,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 
 from .config import Settings
+from .limiter import RateLimiter, is_ip_address
 from .models import Error, Price, Symbol
 from .providers import PROVIDERS
 from .service import PriceService, PriceUnavailableError
@@ -17,6 +18,8 @@ COIN_NAMES: dict[Symbol, str] = {"BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "So
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()
+    app.state.client_ip_header = settings.client_ip_header
+    app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     async with httpx.AsyncClient() as client:
         app.state.price_services = {
             symbol: PriceService(
@@ -38,13 +41,31 @@ app = FastAPI(
 )
 
 
-@app.get("/api/v1/price", responses={503: {"model": Error}})
+async def limit_requests(request: Request) -> None:
+    """Reject the request with 429 if its client is over the limit."""
+    address = request.client.host if request.client else "unknown"
+    if header := request.app.state.client_ip_header:
+        forwarded = request.headers.get(header, "")
+        if is_ip_address(forwarded):
+            address = forwarded
+    retry_after = request.app.state.rate_limiter.check(address)
+    if retry_after is not None:
+        raise HTTPException(429, "Too many requests", {"Retry-After": str(retry_after)})
+
+
+PRICE_ROUTE = {
+    "dependencies": [Depends(limit_requests)],
+    "responses": {429: {"model": Error}, 503: {"model": Error}},
+}
+
+
+@app.get("/api/v1/price", **PRICE_ROUTE)
 async def get_bitcoin_price(request: Request) -> Price:
     """Return the current price of one bitcoin in US dollars."""
     return await get_price("BTC", request)
 
 
-@app.get("/api/v1/price/{symbol}", responses={503: {"model": Error}})
+@app.get("/api/v1/price/{symbol}", **PRICE_ROUTE)
 async def get_price(symbol: Symbol, request: Request) -> Price:
     """Return the current price of one coin in US dollars."""
     try:
