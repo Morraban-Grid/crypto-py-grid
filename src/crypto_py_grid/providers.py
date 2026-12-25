@@ -8,6 +8,8 @@ from typing import Any
 
 import httpx
 
+from .models import Symbol
+
 CENT = Decimal("0.01")
 
 
@@ -43,23 +45,30 @@ class Provider:
         return price
 
 
-def _coinbase_price(body: Any) -> str:
-    return body["price"]
+def _coinbase(product: str) -> Provider:
+    return Provider(
+        name="coinbase",
+        url=f"https://api.exchange.coinbase.com/products/{product}/ticker",
+        extract_price=lambda body: body["price"],
+    )
 
 
-def _kraken_price(body: Any) -> str:
-    if body["error"]:  # Kraken can report errors in a 200 response.
-        raise ValueError(body["error"])
-    return body["result"]["XXBTZUSD"]["c"][0]
+def _kraken(pair: str, result_key: str) -> Provider:
+    def extract_price(body: Any) -> str:
+        if body["error"]:  # Kraken can report errors in a 200 response.
+            raise ValueError(body["error"])
+        return body["result"][result_key]["c"][0]
+
+    return Provider(
+        name="kraken",
+        url=f"https://api.kraken.com/0/public/Ticker?pair={pair}",
+        extract_price=extract_price,
+    )
 
 
-COINBASE = Provider(
-    name="coinbase",
-    url="https://api.exchange.coinbase.com/products/BTC-USD/ticker",
-    extract_price=_coinbase_price,
-)
-KRAKEN = Provider(
-    name="kraken",
-    url="https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
-    extract_price=_kraken_price,
-)
+# The sources for each coin, in the order they are tried.
+PROVIDERS: dict[Symbol, tuple[Provider, ...]] = {
+    "BTC": (_coinbase("BTC-USD"), _kraken("XBTUSD", "XXBTZUSD")),
+    "ETH": (_coinbase("ETH-USD"), _kraken("ETHUSD", "XETHZUSD")),
+    "SOL": (_coinbase("SOL-USD"), _kraken("SOLUSD", "SOLUSD")),
+}

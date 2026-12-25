@@ -4,7 +4,9 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from crypto_py_grid.providers import COINBASE, KRAKEN, ProviderError
+from crypto_py_grid.providers import PROVIDERS, ProviderError
+
+COINBASE, KRAKEN = PROVIDERS["BTC"]
 
 
 def fetch(provider, handler, timeout_seconds=1):
@@ -31,6 +33,29 @@ def test_returns_price_in_cents(provider, body, expected):
 
     assert isinstance(price, Decimal)
     assert str(price) == expected
+
+
+@pytest.mark.parametrize(
+    ("symbol", "product", "pair", "result_key"),
+    [
+        ("BTC", "BTC-USD", "XBTUSD", "XXBTZUSD"),
+        ("ETH", "ETH-USD", "ETHUSD", "XETHZUSD"),
+        ("SOL", "SOL-USD", "SOLUSD", "SOLUSD"),
+    ],
+)
+def test_each_coin_uses_its_own_market(symbol, product, pair, result_key):
+    def handler(request):
+        if request.url.host == "api.exchange.coinbase.com":
+            assert request.url.path == f"/products/{product}/ticker"
+            return httpx.Response(200, json={"price": "61.61"})
+        assert request.url.host == "api.kraken.com"
+        assert request.url.params["pair"] == pair
+        return httpx.Response(200, json={"error": [], "result": {result_key: {"c": ["61.62"]}}})
+
+    coinbase, kraken = PROVIDERS[symbol]
+
+    assert str(fetch(coinbase, handler)) == "61.61"
+    assert str(fetch(kraken, handler)) == "61.62"
 
 
 @pytest.mark.parametrize(
