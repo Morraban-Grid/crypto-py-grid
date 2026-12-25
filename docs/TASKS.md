@@ -1,9 +1,11 @@
 # Tasks
 
-**Status:** all v1 tasks are complete.
+**Status:** all v1 tasks are complete. The v2 specification is approved.
 
 Each task is one small commit that leaves the project working. Requirement IDs refer to
 the [design document](SDD.md).
+
+## v1: Bitcoin
 
 | #  | Task                                                                    | Covers              | Done when                                       |
 | -- | ----------------------------------------------------------------------- | ------------------- | ----------------------------------------------- |
@@ -15,6 +17,16 @@ the [design document](SDD.md).
 | 5  | Add `/api/v1/price` and its error response                              | FR-1, FR-3          | API tests pass and a live smoke test succeeds   |
 | 6  | Add the Dockerfile and the CI workflow                                  | NFR-4               | The image runs, and CI lints and tests          |
 | 7  | Complete the README with setup and usage                                | NFR-5               | A new user can run the API from the README      |
+
+## v2: Ethereum and Solana
+
+| #  | Task                                                              | Covers            | Done when                                                   |
+| -- | ----------------------------------------------------------------- | ----------------- | ----------------------------------------------------------- |
+| 8  | Specify ETH and SOL support                                       | NFR-5             | The specification is approved                               |
+| 9  | Add the Coinbase and Kraken providers for ETH and SOL             | FR-2, NFR-1       | Provider tests pass offline for the three coins             |
+| 10 | Make the price service and the response model work for any coin   | NFR-2, NFR-6      | Service tests pass offline, including coin independence     |
+| 11 | Add `/api/v1/price/{symbol}` and keep `/api/v1/price` as BTC      | FR-3, FR-5 – FR-7 | API tests pass and a live smoke test succeeds for each coin |
+| 12 | Update the README and descriptions, and set the version to 0.2.0  | NFR-5             | The README documents the three coins                        |
 
 ## Commit convention
 
