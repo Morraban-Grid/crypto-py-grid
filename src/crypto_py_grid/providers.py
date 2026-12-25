@@ -77,4 +77,7 @@ PROVIDERS: dict[Symbol, tuple[Provider, ...]] = {
     "BTC": _sources("BTC-USD", "XBTUSD", "XXBTZUSD", decimals=2),
     "ETH": _sources("ETH-USD", "ETHUSD", "XETHZUSD", decimals=2),
     "SOL": _sources("SOL-USD", "SOLUSD", "SOLUSD", decimals=2),
+    "XRP": _sources("XRP-USD", "XRPUSD", "XXRPZUSD", decimals=4),
+    "ADA": _sources("ADA-USD", "ADAUSD", "ADAUSD", decimals=5),
+    "DOGE": _sources("DOGE-USD", "DOGEUSD", "XDGUSD", decimals=5),
 }

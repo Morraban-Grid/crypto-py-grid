@@ -125,6 +125,18 @@ def test_sends_the_price_at_once():
     run(test)
 
 
+def test_streams_low_prices_with_all_their_decimals():
+    price = PRICE.model_copy(update={"symbol": "DOGE", "price": Decimal("0.04966")})
+    app.state.price_services["DOGE"] = FakeService(price)
+
+    async def test():
+        async with connect("DOGE") as stream:
+            _, data = await stream.event()
+            assert (data["symbol"], data["price"]) == ("DOGE", "0.04966")
+
+    run(test)
+
+
 def test_reports_a_failure_and_recovers():
     app.state.price_services["ETH"] = FakeService(PRICE, None, PRICE)
 
@@ -169,7 +181,7 @@ def test_opening_a_stream_counts_as_one_request():
     run(test)
 
 
-@pytest.mark.parametrize("symbol", ["DOGE", "eth"])
+@pytest.mark.parametrize("symbol", ["LTC", "eth"])
 def test_rejects_unsupported_symbol(symbol):
     async def test():
         async with connect(symbol) as stream:
