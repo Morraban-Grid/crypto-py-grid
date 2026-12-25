@@ -1,13 +1,15 @@
 """Application setup and HTTP routes."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from .config import Settings
 from .limiter import RateLimiter, is_ip_address
+from .metrics import HTTP_REQUESTS, REGISTRY
 from .models import Error, Price, Symbol
 from .providers import PROVIDERS
 from .service import PriceService, PriceUnavailableError
@@ -39,6 +41,21 @@ app = FastAPI(
     description="The current price of Bitcoin, Ethereum and Solana in US dollars.",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def count_responses(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    status = 500  # Kept if the route raises an unexpected error.
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        # The route template, not the raw path, so unknown URLs cannot create new series.
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        HTTP_REQUESTS.labels(route, status).inc()
 
 
 async def limit_requests(request: Request) -> None:
@@ -73,6 +90,12 @@ async def get_price(symbol: Symbol, request: Request) -> Price:
     except PriceUnavailableError as error:
         detail = f"{COIN_NAMES[symbol]} price is temporarily unavailable"
         raise HTTPException(503, detail) from error
+
+
+@app.get("/metrics")
+async def metrics() -> Response:
+    """Report request and price source totals in Prometheus format."""
+    return Response(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/health")

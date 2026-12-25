@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from crypto_py_grid.limiter import RateLimiter
 from crypto_py_grid.main import app
+from crypto_py_grid.metrics import REGISTRY
 from crypto_py_grid.models import Price
 from crypto_py_grid.service import PriceUnavailableError
 
@@ -120,3 +121,42 @@ def test_invalid_ip_headers_share_the_connection_limit(client):
     app.state.client_ip_header = "CF-Connecting-IP"
 
     assert statuses(client, "CF-Connecting-IP", ["a", "b", "c"]) == [503, 503, 429]
+
+
+def responses_counted(route, status):
+    labels = {"route": route, "status": status}
+    return REGISTRY.get_sample_value("http_requests_total", labels) or 0
+
+
+@pytest.mark.parametrize(
+    ("path", "route", "status"),
+    [
+        ("/health", "/health", "200"),
+        ("/api/v1/price/ETH", "/api/v1/price/{symbol}", "503"),
+        ("/api/v1/price/DOGE", "/api/v1/price/{symbol}", "422"),
+        ("/some/unknown/url", "unmatched", "404"),
+    ],
+)
+def test_counts_responses_by_route_template(client, path, route, status):
+    before = responses_counted(route, status)
+
+    client.get(path)
+
+    assert responses_counted(route, status) == before + 1
+    metrics = client.get("/metrics")
+    assert metrics.status_code == 200
+    assert metrics.headers["Content-Type"].startswith("text/plain")
+    assert f'route="{route}"' in metrics.text
+    assert "DOGE" not in metrics.text
+    assert "/some/unknown/url" not in metrics.text
+    assert "testclient" not in metrics.text
+
+
+def test_counts_unexpected_errors(client, services):
+    del services["SOL"]
+    before = responses_counted("/api/v1/price/{symbol}", "500")
+
+    with pytest.raises(KeyError):
+        client.get("/api/v1/price/SOL")
+
+    assert responses_counted("/api/v1/price/{symbol}", "500") == before + 1
