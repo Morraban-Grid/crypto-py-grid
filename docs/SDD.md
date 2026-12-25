@@ -1,8 +1,8 @@
 # Software Design Document
 
 **Status:** v1 (BTC) and v2 (ETH and SOL) are implemented. v3 (limits and
-metrics) is implemented and released as 1.0.0. v4 (streaming) is specified here and not yet
-implemented; see the [tasks](TASKS.md).
+metrics) is implemented and released as 1.0.0. v4 (streaming) is
+implemented as 1.1.0; see the [tasks](TASKS.md).
 
 ## 1. Goal
 
@@ -219,14 +219,14 @@ during an outage would each retry both sources in turn.
 
 ### 5.4 Configuration
 
-| Variable                  | Default | Meaning                                              |
-| ------------------------- | ------- | ---------------------------------------------------- |
-| `CACHE_TTL_SECONDS`       | `2`     | How long a result is reused                          |
-| `REQUEST_TIMEOUT_SECONDS` | `3`     | Total limit per upstream call                        |
-| `RATE_LIMIT_PER_MINUTE`   | `60`    | Requests per client; `0` disables the limit          |
-| `CLIENT_IP_HEADER`        | empty   | Header with the client IP, set by a trusted proxy    |
-| `STREAM_INTERVAL_SECONDS` | `5`     | Time between stream events, from 1 to 60 (v4)        |
-| `STREAMS_PER_CLIENT`      | `5`     | Open streams per client; `0` disables the limit (v4) |
+| Variable                  | Default | Meaning                                           |
+| ------------------------- | ------- | ------------------------------------------------- |
+| `CACHE_TTL_SECONDS`       | `2`     | How long a result is reused                       |
+| `REQUEST_TIMEOUT_SECONDS` | `3`     | Total limit per upstream call                     |
+| `RATE_LIMIT_PER_MINUTE`   | `60`    | Requests per client; `0` disables the limit       |
+| `CLIENT_IP_HEADER`        | empty   | Header with the client IP, set by a trusted proxy |
+| `STREAM_INTERVAL_SECONDS` | `5`     | Time between stream events, from 1 to 60          |
+| `STREAMS_PER_CLIENT`      | `5`     | Open streams per client; `0` disables the limit   |
 
 ### 5.5 Request limit
 
@@ -273,7 +273,7 @@ Uvicorn's access log is turned off in the image, because it records client IP ad
 The request metrics cover the same need.
 
 Uvicorn waits for open connections when it stops, and a stream never ends by itself. The
-image therefore sets a graceful shutdown limit of 5 seconds (v4).
+image therefore sets a graceful shutdown limit of 5 seconds.
 
 ## 6. Design decisions
 

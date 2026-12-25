@@ -5,13 +5,14 @@ Solana in US dollars.
 
 ## At a glance
 
-| Endpoint                     | Purpose                                     |
-| ---------------------------- | ------------------------------------------- |
-| `GET /api/v1/price/{symbol}` | Current price in USD: `BTC`, `ETH` or `SOL` |
-| `GET /api/v1/price`          | Same as `/api/v1/price/BTC`                 |
-| `GET /health`                | Liveness check                              |
-| `GET /metrics`               | Totals in Prometheus format                 |
-| `GET /docs`                  | Interactive API documentation               |
+| Endpoint                      | Purpose                                     |
+| ----------------------------- | ------------------------------------------- |
+| `GET /api/v1/price/{symbol}`  | Current price in USD: `BTC`, `ETH` or `SOL` |
+| `GET /api/v1/price`           | Same as `/api/v1/price/BTC`                 |
+| `GET /api/v1/stream/{symbol}` | The same price as a stream of events        |
+| `GET /health`                 | Liveness check                              |
+| `GET /metrics`                | Totals in Prometheus format                 |
+| `GET /docs`                   | Interactive API documentation               |
 
 ```json
 {
@@ -58,11 +59,32 @@ outdated price. Symbols are uppercase, and any other symbol returns `422`.
 Each client can request 60 prices per minute. Over that limit, the API returns `429` with
 a `Retry-After` header.
 
+## Streaming
+
+`GET /api/v1/stream/{symbol}` sends the price at once and then every 5 seconds, as
+[server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events):
+
+```bash
+curl -N http://localhost:8000/api/v1/stream/ETH
+```
+
+```text
+event: price
+data: {"symbol":"ETH","currency":"USD","price":"1575.80","source":"coinbase","fetched_at":"2026-12-25T15:04:54Z"}
+```
+
+If both sources fail, the stream sends an `unavailable` event and stays open. Each client can
+keep 5 streams open, and opening one counts as a price request.
+
+## Configuration
+
 | Variable                  | Default | Meaning                                           |
 | ------------------------- | ------- | ------------------------------------------------- |
 | `CACHE_TTL_SECONDS`       | `2`     | How long a result is reused                       |
 | `REQUEST_TIMEOUT_SECONDS` | `3`     | Total limit per upstream call                     |
 | `RATE_LIMIT_PER_MINUTE`   | `60`    | Price requests per client; `0` disables the limit |
+| `STREAM_INTERVAL_SECONDS` | `5`     | Time between stream events, from 1 to 60          |
+| `STREAMS_PER_CLIENT`      | `5`     | Open streams per client; `0` disables the limit   |
 | `CLIENT_IP_HEADER`        | empty   | Header with the client IP, set by a trusted proxy |
 
 ## Development
