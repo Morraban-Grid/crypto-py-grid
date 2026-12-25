@@ -1,7 +1,6 @@
 # Software Design Document
 
-**Status:** v1 (BTC) is implemented. v2 (ETH and SOL) is specified here and not yet
-implemented; see the [tasks](TASKS.md).
+**Status:** v1 (BTC) and v2 (ETH and SOL) are implemented; see the [tasks](TASKS.md).
 
 ## 1. Goal
 
