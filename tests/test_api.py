@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 
+from crypto_py_grid.limiter import RateLimiter
 from crypto_py_grid.main import app
 from crypto_py_grid.models import Price
 from crypto_py_grid.service import PriceUnavailableError
@@ -37,6 +38,8 @@ def services():
 def client(services):
     with TestClient(app) as client:
         app.state.price_services = services
+        app.state.rate_limiter = RateLimiter(2)
+        app.state.client_ip_header = ""
         yield client
 
 
@@ -82,3 +85,38 @@ def test_health_does_not_need_a_price(client):
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_limits_price_requests_but_not_health(client):
+    client.get("/api/v1/price")
+    client.get("/api/v1/price/ETH")
+
+    response = client.get("/api/v1/price/SOL")
+
+    assert response.status_code == 429
+    assert response.json() == {"detail": "Too many requests"}
+    assert 1 <= int(response.headers["Retry-After"]) <= 60
+    assert client.get("/health").status_code == 200
+
+
+def statuses(client, header, values):
+    return [client.get("/api/v1/price", headers={header: v}).status_code for v in values]
+
+
+def test_ignores_ip_headers_by_default(client):
+    addresses = ["192.0.2.1", "192.0.2.2", "192.0.2.3"]
+
+    assert statuses(client, "X-Forwarded-For", addresses) == [503, 503, 429]
+
+
+def test_uses_the_configured_ip_header(client):
+    app.state.client_ip_header = "CF-Connecting-IP"
+    addresses = ["192.0.2.1", "192.0.2.1", "192.0.2.1", "192.0.2.2"]
+
+    assert statuses(client, "CF-Connecting-IP", addresses) == [503, 503, 429, 503]
+
+
+def test_invalid_ip_headers_share_the_connection_limit(client):
+    app.state.client_ip_header = "CF-Connecting-IP"
+
+    assert statuses(client, "CF-Connecting-IP", ["a", "b", "c"]) == [503, 503, 429]
