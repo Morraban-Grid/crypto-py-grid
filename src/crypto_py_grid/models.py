@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+Symbol = Literal["BTC", "ETH", "SOL"]
+
 
 class Price(BaseModel):
     """The price of one bitcoin. The amount is serialized as a string to keep it exact."""

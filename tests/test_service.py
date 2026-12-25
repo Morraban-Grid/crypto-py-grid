@@ -3,8 +3,10 @@ import asyncio
 import httpx
 import pytest
 
-from crypto_py_grid.providers import COINBASE, KRAKEN
+from crypto_py_grid.providers import PROVIDERS
 from crypto_py_grid.service import PriceService, PriceUnavailableError
+
+COINBASE, KRAKEN = PROVIDERS["BTC"]
 
 
 class Exchanges:

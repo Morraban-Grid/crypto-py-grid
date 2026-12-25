@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 
 from .config import Settings
 from .models import Error, Price
-from .providers import COINBASE, KRAKEN
+from .providers import PROVIDERS
 from .service import PriceService, PriceUnavailableError
 
 
@@ -18,7 +18,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with httpx.AsyncClient() as client:
         app.state.price_service = PriceService(
             client,
-            [COINBASE, KRAKEN],
+            PROVIDERS["BTC"],
             cache_ttl_seconds=settings.cache_ttl_seconds,
             request_timeout_seconds=settings.request_timeout_seconds,
         )
