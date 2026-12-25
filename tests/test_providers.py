@@ -36,26 +36,28 @@ def test_returns_price_in_cents(provider, body, expected):
 
 
 @pytest.mark.parametrize(
-    ("symbol", "product", "pair", "result_key"),
+    ("symbol", "product", "pair", "result_key", "expected"),
     [
-        ("BTC", "BTC-USD", "XBTUSD", "XXBTZUSD"),
-        ("ETH", "ETH-USD", "ETHUSD", "XETHZUSD"),
-        ("SOL", "SOL-USD", "SOLUSD", "SOLUSD"),
+        ("BTC", "BTC-USD", "XBTUSD", "XXBTZUSD", "1.23"),
+        ("ETH", "ETH-USD", "ETHUSD", "XETHZUSD", "1.23"),
+        ("SOL", "SOL-USD", "SOLUSD", "SOLUSD", "1.23"),
     ],
 )
-def test_each_coin_uses_its_own_market(symbol, product, pair, result_key):
+def test_each_coin_uses_its_own_market_and_decimals(symbol, product, pair, result_key, expected):
     def handler(request):
         if request.url.host == "api.exchange.coinbase.com":
             assert request.url.path == f"/products/{product}/ticker"
-            return httpx.Response(200, json={"price": "61.61"})
+            return httpx.Response(200, json={"price": "1.23456789"})
         assert request.url.host == "api.kraken.com"
         assert request.url.params["pair"] == pair
-        return httpx.Response(200, json={"error": [], "result": {result_key: {"c": ["61.62"]}}})
+        return httpx.Response(
+            200, json={"error": [], "result": {result_key: {"c": ["1.23456789"]}}}
+        )
 
     coinbase, kraken = PROVIDERS[symbol]
 
-    assert str(fetch(coinbase, handler)) == "61.61"
-    assert str(fetch(kraken, handler)) == "61.62"
+    assert str(fetch(coinbase, handler)) == expected
+    assert str(fetch(kraken, handler)) == expected
 
 
 @pytest.mark.parametrize(
