@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 import httpx
 
-from .models import Price
+from .models import Price, Symbol
 from .providers import Provider, ProviderError
 
 logger = logging.getLogger(__name__)
@@ -19,8 +19,11 @@ class PriceUnavailableError(Exception):
 
 
 class PriceService:
+    """Looks up the price of one coin, with its own cache and lock."""
+
     def __init__(
         self,
+        symbol: Symbol,
         client: httpx.AsyncClient,
         providers: Sequence[Provider],
         *,
@@ -28,6 +31,7 @@ class PriceService:
         request_timeout_seconds: float,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._symbol = symbol
         self._client = client
         self._providers = providers
         self._ttl = cache_ttl_seconds
@@ -57,8 +61,13 @@ class PriceService:
             try:
                 amount = await provider.fetch(self._client, self._timeout)
             except ProviderError as error:
-                logger.warning("Price source failed: %s", error)
+                logger.warning("%s price source failed: %s", self._symbol, error)
             else:
                 fetched_at = datetime.now(UTC).replace(microsecond=0)
-                return Price(price=amount, source=provider.name, fetched_at=fetched_at)
+                return Price(
+                    symbol=self._symbol,
+                    price=amount,
+                    source=provider.name,
+                    fetched_at=fetched_at,
+                )
         return None

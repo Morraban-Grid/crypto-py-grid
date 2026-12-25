@@ -45,6 +45,7 @@ def now():
 @pytest.fixture
 def service(exchanges, now):
     return PriceService(
+        "BTC",
         httpx.AsyncClient(transport=httpx.MockTransport(exchanges)),
         [COINBASE, KRAKEN],
         cache_ttl_seconds=2,
@@ -103,3 +104,39 @@ def test_concurrent_requests_share_one_result(service, exchanges, down):
 
     assert len(exchanges.calls) == (2 if down else 1)
     assert all(isinstance(result, PriceUnavailableError) == bool(down) for result in results)
+
+
+def test_coins_are_independent():
+    async def run():
+        release_eth = asyncio.Event()
+
+        async def handler(request):
+            if "ETH" in str(request.url):
+                await release_eth.wait()
+                return httpx.Response(500)
+            return httpx.Response(200, json={"price": "61.61"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            eth, sol = (
+                PriceService(
+                    symbol,
+                    client,
+                    PROVIDERS[symbol],
+                    cache_ttl_seconds=2,
+                    request_timeout_seconds=5,
+                )
+                for symbol in ("ETH", "SOL")
+            )
+            eth_request = asyncio.create_task(eth.get_price())
+            await asyncio.sleep(0)  # Let the ETH request take its lock.
+
+            price = await asyncio.wait_for(sol.get_price(), timeout=1)
+            assert (price.symbol, str(price.price)) == ("SOL", "61.61")
+            assert not eth_request.done()
+
+            release_eth.set()
+            with pytest.raises(PriceUnavailableError):
+                await eth_request
+            assert await sol.get_price() == price
+
+    asyncio.run(run())
