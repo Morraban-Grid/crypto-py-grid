@@ -1,6 +1,6 @@
 import pytest
 
-from crypto_py_grid.limiter import RateLimiter
+from crypto_py_grid.limiter import RateLimiter, StreamLimiter
 
 
 @pytest.fixture
@@ -41,3 +41,22 @@ def test_zero_disables_the_limit(now):
     limiter = RateLimiter(0, clock=lambda: now[0])
 
     assert all(limiter.check("192.0.2.1") is None for _ in range(1000))
+
+
+def test_limits_open_streams_for_each_client():
+    limiter = StreamLimiter(2)
+
+    assert limiter.acquire("2001:db8::1")
+    assert limiter.acquire("2001:db8::2")
+    assert not limiter.acquire("2001:db8::3")
+    assert limiter.acquire("192.0.2.1")
+
+    limiter.release("2001:db8::1")
+    assert limiter.acquire("2001:db8::3")
+    assert not limiter.acquire("2001:db8::1")
+
+
+def test_zero_disables_the_stream_limit():
+    limiter = StreamLimiter(0)
+
+    assert all(limiter.acquire("192.0.2.1") for _ in range(100))
