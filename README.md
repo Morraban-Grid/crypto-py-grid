@@ -10,6 +10,7 @@ Solana in US dollars.
 | `GET /api/v1/price/{symbol}` | Current price in USD: `BTC`, `ETH` or `SOL` |
 | `GET /api/v1/price`          | Same as `/api/v1/price/BTC`                 |
 | `GET /health`                | Liveness check                              |
+| `GET /metrics`               | Totals in Prometheus format                 |
 | `GET /docs`                  | Interactive API documentation               |
 
 ```json
@@ -54,10 +55,15 @@ Prices come from Coinbase, or from Kraken if Coinbase fails. Each coin's
 result is reused for 2 seconds. If both sources fail, the API returns `503` instead of an
 outdated price. Symbols are uppercase, and any other symbol returns `422`.
 
-| Variable                  | Default | Meaning                       |
-| ------------------------- | ------- | ----------------------------- |
-| `CACHE_TTL_SECONDS`       | `2`     | How long a result is reused   |
-| `REQUEST_TIMEOUT_SECONDS` | `3`     | Total limit per upstream call |
+Each client can request 60 prices per minute. Over that limit, the API returns `429` with
+a `Retry-After` header.
+
+| Variable                  | Default | Meaning                                           |
+| ------------------------- | ------- | ------------------------------------------------- |
+| `CACHE_TTL_SECONDS`       | `2`     | How long a result is reused                       |
+| `REQUEST_TIMEOUT_SECONDS` | `3`     | Total limit per upstream call                     |
+| `RATE_LIMIT_PER_MINUTE`   | `60`    | Price requests per client; `0` disables the limit |
+| `CLIENT_IP_HEADER`        | empty   | Header with the client IP, set by a trusted proxy |
 
 ## Development
 
