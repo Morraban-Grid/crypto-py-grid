@@ -1,4 +1,4 @@
-"""Request limit for each client."""
+"""Limits for each client: requests per minute and open streams."""
 
 import ipaddress
 import math
@@ -31,6 +31,29 @@ class RateLimiter:
             return math.ceil(WINDOW_SECONDS - elapsed)
         self._counts[client] += 1
         return None
+
+
+class StreamLimiter:
+    """Counts the streams each client has open."""
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit  # Zero disables the limit.
+        self._open: Counter[str] = Counter()
+
+    def acquire(self, address: str) -> bool:
+        """Count a new stream. Return False if the client has too many open."""
+        client = _client_key(address)
+        if self._limit and self._open[client] >= self._limit:
+            return False
+        self._open[client] += 1
+        return True
+
+    def release(self, address: str) -> None:
+        """Stop counting a stream that acquire accepted."""
+        client = _client_key(address)
+        self._open[client] -= 1
+        if not self._open[client]:
+            del self._open[client]
 
 
 def is_ip_address(value: str) -> bool:
