@@ -2,8 +2,8 @@
 
 **Status:** v1 (BTC) and v2 (ETH and SOL) are implemented. v3 (limits and
 metrics) is implemented and released as 1.0.0. v4 (streaming) is
-implemented as 1.1.0. v5 (XRP, ADA and DOGE) is specified here and not yet implemented; see
-the [tasks](TASKS.md).
+implemented as 1.1.0. v5 (XRP, ADA and DOGE) is implemented as 1.2.0; see the
+[tasks](TASKS.md).
 
 ## 1. Goal
 
