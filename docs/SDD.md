@@ -2,12 +2,13 @@
 
 **Status:** v1 (BTC) and v2 (ETH and SOL) are implemented. v3 (limits and
 metrics) is implemented and released as 1.0.0. v4 (streaming) is
-implemented as 1.1.0; see the [tasks](TASKS.md).
+implemented as 1.1.0. v5 (XRP, ADA and DOGE) is specified here and not yet implemented; see
+the [tasks](TASKS.md).
 
 ## 1. Goal
 
-Give any HTTP client the current price of Bitcoin, Ethereum or Solana through one
-predictable API, without requiring it to know which exchange the price came from.
+Give any HTTP client the current price of a few major coins through one predictable API,
+without requiring it to know which exchange the price came from.
 
 ## 2. Scope
 
@@ -34,9 +35,15 @@ predictable API, without requiring it to know which exchange the price came from
 - A stream of prices for each coin, as server-sent events (SSE)
 - A limit on the streams each client keeps open
 
+**In scope (v5)**
+
+- Current XRP, ADA and DOGE prices in USD, with streams, from the same two sources
+- More decimals for coins worth less than a dollar
+- BTC, ETH and SOL prices keep their two decimals
+
 **Out of scope**
 
-- Coins other than BTC, ETH and SOL, and currencies other than USD
+- Coins other than BTC, ETH, SOL, XRP, ADA and DOGE, and currencies other than USD
 - Price history, charts or alerts
 - WebSocket streaming, and several coins in one stream
 - Access from web pages on other origins (CORS)
@@ -56,7 +63,7 @@ predictable API, without requiring it to know which exchange the price came from
 | FR-2  | Coinbase is queried first; Kraken is queried if Coinbase fails                  |
 | FR-3  | If both sources fail, the API returns `503` and never an outdated price         |
 | FR-4  | `GET /health` returns `200` without calling any price source                    |
-| FR-5  | `GET /api/v1/price/{symbol}` returns the price of `BTC`, `ETH` or `SOL`         |
+| FR-5  | `GET /api/v1/price/{symbol}` returns the price of any supported coin            |
 | FR-6  | `GET /api/v1/price` still returns the BTC price, as in v1                       |
 | FR-7  | Any other symbol returns `422` without calling any price source                 |
 | FR-8  | A client over its request limit gets `429` and is told when to retry            |
@@ -69,7 +76,7 @@ predictable API, without requiring it to know which exchange the price came from
 
 | ID     | Requirement                                                                                          |
 | ------ | ---------------------------------------------------------------------------------------------------- |
-| NFR-1  | Prices are `Decimal`, rounded to the cent and sent as strings, never floats                          |
+| NFR-1  | Prices are `Decimal`, rounded to each coin's decimals and sent as strings, never floats              |
 | NFR-2  | Concurrent requests for the same coin share one upstream fetch                                       |
 | NFR-3  | Each upstream call times out after 3 seconds, so failover takes 6 at most                            |
 | NFR-4  | Tests run without network access                                                                     |
@@ -128,7 +135,7 @@ crypto-py-grid/
 
 ### 5.1 API contract
 
-`GET /api/v1/price/{symbol}` accepts `BTC`, `ETH` or `SOL`, in uppercase.
+`GET /api/v1/price/{symbol}` accepts `BTC`, `ETH`, `SOL`, `XRP`, `ADA` or `DOGE`, in uppercase.
 `GET /api/v1/price/ETH` returns `200 OK`:
 
 ```json
@@ -142,7 +149,7 @@ crypto-py-grid/
 ```
 
 If every source fails, it returns `503 Service Unavailable`, naming the coin (`Bitcoin`,
-`Ethereum` or `Solana`):
+`Ethereum`, `Solana`, `XRP`, `Cardano` or `Dogecoin`):
 
 ```json
 { "detail": "Ethereum price is temporarily unavailable" }
@@ -200,6 +207,19 @@ Kraken's names do not follow one pattern, so they are listed for each coin:
 | BTC  | `BTC-USD`        | `XBTUSD`    | `XXBTZUSD`        |
 | ETH  | `ETH-USD`        | `ETHUSD`    | `XETHZUSD`        |
 | SOL  | `SOL-USD`        | `SOLUSD`    | `SOLUSD`          |
+| XRP  | `XRP-USD`        | `XRPUSD`    | `XXRPZUSD`        |
+| ADA  | `ADA-USD`        | `ADAUSD`    | `ADAUSD`          |
+| DOGE | `DOGE-USD`       | `DOGEUSD`   | `XDGUSD`          |
+
+Prices from both sources are rounded to the same number of decimals, so a failover does not
+change the format. For the coins added in v5, it is the smallest price step on Coinbase:
+
+| Coin          | Decimals | Example   |
+| ------------- | -------- | --------- |
+| BTC, ETH, SOL | 2        | `1572.17` |
+| XRP           | 4        | `0.8116`  |
+| ADA           | 5        | `0.12872` |
+| DOGE          | 5        | `0.04966` |
 
 A source has failed if it times out, returns a non-2xx status, or sends a body without
 a valid positive price. Kraken can also report errors in a `200` response, so its
@@ -285,16 +305,18 @@ image therefore sets a graceful shutdown limit of 5 seconds.
 | Coinbase and Kraken          | Both quote BTC in USD; Binance's main pair is quoted in USDT, a stablecoin |
 | Fail instead of stale prices | A wrong price that looks current is worse than a clear error               |
 | One price service per coin   | Reuses the v1 cache and failover logic, and keeps coins independent        |
-| Fixed list of coins          | Bounds upstream traffic, and cent rounding would distort very cheap coins  |
+| Fixed list of coins          | Bounds upstream traffic, and each coin needs its own names and decimals    |
 | Request limit in memory      | Exact for the single process this service runs; no Redis to operate        |
 | Prometheus format            | Widely supported, through one small library                                |
 | No public deployment         | Anyone can run the image, with no hosting cost or upkeep                   |
 | SSE instead of WebSocket     | Data flows one way; browsers support it and FastAPI includes it            |
+| Fixed decimals for each coin | Rounding to the cent would turn a DOGE price of 0.04966 into 0.05          |
 | One coin per stream          | Same path and rules as the price endpoint                                  |
 
 ## 7. Testing
 
-- **Providers:** valid responses for every coin, timeouts, error statuses and malformed bodies
+- **Providers:** valid responses and decimals for every coin, timeouts, error statuses
+  and malformed bodies
 - **Service:** cache hit, cache expiry, failover, total failure, shared fetches and
   independence between coins
 - **API:** response shape for every coin, the BTC default, `200`, `422` and `503` statuses,
