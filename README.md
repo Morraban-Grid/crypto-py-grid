@@ -1,18 +1,18 @@
 # crypto-py-grid
 
-A small, elegant REST API that returns the current price of Bitcoin, Ethereum and
-Solana in US dollars.
+A small, elegant REST API that returns the current price of major
+cryptocurrencies in US dollars.
 
 ## At a glance
 
-| Endpoint                      | Purpose                                     |
-| ----------------------------- | ------------------------------------------- |
-| `GET /api/v1/price/{symbol}`  | Current price in USD: `BTC`, `ETH` or `SOL` |
-| `GET /api/v1/price`           | Same as `/api/v1/price/BTC`                 |
-| `GET /api/v1/stream/{symbol}` | The same price as a stream of events        |
-| `GET /health`                 | Liveness check                              |
-| `GET /metrics`                | Totals in Prometheus format                 |
-| `GET /docs`                   | Interactive API documentation               |
+| Endpoint                      | Purpose                              |
+| ----------------------------- | ------------------------------------ |
+| `GET /api/v1/price/{symbol}`  | Current price of one coin in USD     |
+| `GET /api/v1/price`           | Same as `/api/v1/price/BTC`          |
+| `GET /api/v1/stream/{symbol}` | The same price as a stream of events |
+| `GET /health`                 | Liveness check                       |
+| `GET /metrics`                | Totals in Prometheus format          |
+| `GET /docs`                   | Interactive API documentation        |
 
 ```json
 {
@@ -23,6 +23,15 @@ Solana in US dollars.
   "fetched_at": "2026-12-25T13:50:31Z"
 }
 ```
+
+| Symbol | Coin     | Decimals |
+| ------ | -------- | -------- |
+| `BTC`  | Bitcoin  | 2        |
+| `ETH`  | Ethereum | 2        |
+| `SOL`  | Solana   | 2        |
+| `XRP`  | XRP      | 4        |
+| `ADA`  | Cardano  | 5        |
+| `DOGE` | Dogecoin | 5        |
 
 **Stack:** Python 3.12+, FastAPI, HTTPX. No database and no API keys.
 

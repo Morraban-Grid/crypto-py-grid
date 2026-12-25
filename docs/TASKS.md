@@ -1,6 +1,6 @@
 # Tasks
 
-**Status:** all v1 to v4 tasks are complete. The v5 specification is approved.
+**Status:** all tasks are complete.
 
 Each task is one small commit that leaves the project working. Requirement IDs refer to
 the [design document](SDD.md).
