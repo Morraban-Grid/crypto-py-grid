@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 import httpx
 
+from .metrics import SOURCE_REQUESTS, SOURCE_SECONDS
 from .models import Price, Symbol
 from .providers import Provider, ProviderError
 
@@ -59,10 +60,13 @@ class PriceService:
     async def _fetch(self) -> Price | None:
         for provider in self._providers:
             try:
-                amount = await provider.fetch(self._client, self._timeout)
+                with SOURCE_SECONDS.labels(provider.name).time():
+                    amount = await provider.fetch(self._client, self._timeout)
             except ProviderError as error:
+                SOURCE_REQUESTS.labels(provider.name, self._symbol, "failure").inc()
                 logger.warning("%s price source failed: %s", self._symbol, error)
             else:
+                SOURCE_REQUESTS.labels(provider.name, self._symbol, "success").inc()
                 fetched_at = datetime.now(UTC).replace(microsecond=0)
                 return Price(
                     symbol=self._symbol,

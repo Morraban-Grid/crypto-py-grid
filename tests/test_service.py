@@ -3,6 +3,7 @@ import asyncio
 import httpx
 import pytest
 
+from crypto_py_grid.metrics import REGISTRY
 from crypto_py_grid.providers import PROVIDERS
 from crypto_py_grid.service import PriceService, PriceUnavailableError
 
@@ -140,3 +141,26 @@ def test_coins_are_independent():
             assert await sol.get_price() == price
 
     asyncio.run(run())
+
+
+def test_counts_source_results(service, exchanges):
+    def totals():
+        calls = [("coinbase", "failure"), ("kraken", "success")]
+        results = [
+            REGISTRY.get_sample_value(
+                "source_requests_total", {"source": source, "symbol": "BTC", "result": result}
+            )
+            for source, result in calls
+        ]
+        timings = [
+            REGISTRY.get_sample_value("source_request_seconds_count", {"source": source})
+            for source, _ in calls
+        ]
+        return [total or 0 for total in results + timings]
+
+    exchanges.down = {COINBASE_HOST}
+    before = totals()
+
+    asyncio.run(service.get_price())
+
+    assert totals() == [total + 1 for total in before]
