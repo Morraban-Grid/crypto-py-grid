@@ -10,9 +10,9 @@ Symbol = Literal["BTC", "ETH", "SOL"]
 
 
 class Price(BaseModel):
-    """The price of one bitcoin. The amount is serialized as a string to keep it exact."""
+    """The price of one coin. The amount is serialized as a string to keep it exact."""
 
-    symbol: Literal["BTC"] = "BTC"
+    symbol: Symbol
     currency: Literal["USD"] = "USD"
     price: Decimal
     source: str

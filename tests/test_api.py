@@ -28,6 +28,7 @@ def client():
 
 def test_price(client):
     app.state.price_service.price = Price(
+        symbol="BTC",
         price=Decimal("48383.80"),
         source="coinbase",
         fetched_at=datetime(2026, 12, 24, 20, 45, 33, tzinfo=UTC),

@@ -17,6 +17,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()
     async with httpx.AsyncClient() as client:
         app.state.price_service = PriceService(
+            "BTC",
             client,
             PROVIDERS["BTC"],
             cache_ttl_seconds=settings.cache_ttl_seconds,
