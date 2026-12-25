@@ -1,6 +1,6 @@
 # Tasks
 
-**Status:** all tasks are complete.
+**Status:** all v1 to v4 tasks are complete. The v5 specification is approved.
 
 Each task is one small commit that leaves the project working. Requirement IDs refer to
 the [design document](SDD.md).
@@ -50,6 +50,15 @@ This version first included a deployment on Render. It was dropped in task 17.
 | 21 | Add `/api/v1/stream/{symbol}` and the `open_streams` metric    | FR-10 – FR-12, NFR-9, NFR-10 | Stream tests pass offline, including disconnection             |
 | 22 | Limit the shutdown time in the image                           | NFR-10                       | A container with an open stream stops within about 5 seconds   |
 | 23 | Update the README, set the version to 1.1.0 and test the image | NFR-5                        | The README documents streams and the image streams live prices |
+
+## v5: XRP, ADA and DOGE
+
+| #  | Task                                                           | Covers            | Done when                                                              |
+| -- | -------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------- |
+| 24 | Specify XRP, ADA and DOGE support                              | NFR-5             | The specification is approved                                          |
+| 25 | Round prices to each coin's decimals                           | NFR-1             | Provider tests pass offline, and BTC, ETH and SOL prices do not change |
+| 26 | Add XRP, ADA and DOGE to the providers, prices and streams     | FR-2, FR-5, FR-10 | Tests pass offline for the six coins                                   |
+| 27 | Update the README, set the version to 1.2.0 and test the image | NFR-5             | The image serves and streams live prices for the six coins             |
 
 ## Commit convention
 
